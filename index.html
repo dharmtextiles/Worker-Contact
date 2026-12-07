@@ -1,0 +1,947 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Worker Register</title>
+<style>:root{color-scheme:light;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}body{margin:0;font:14px system-ui,sans-serif}img{max-width:100%}[hidden]{display:none!important}</style>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;600&family=Noto+Sans+Gujarati:wght@400;600&family=Noto+Sans+Devanagari:wght@400;600&display=swap">
+<style>
+/* Layout: sticky top bar with two tabs; narrow single column of forms and grouped lists; fixed action bar when workers are selected. */
+:root {
+  --bg: #f3f6f7;
+  --surface: #ffffff;
+  --ink: #14232b;
+  --muted: #586972;
+  --line: #d9e1e5;
+  --accent: #0b6b78;
+  --accent-ink: #ffffff;
+  --accent-soft: #e1f1f3;
+  --danger: #b3261e;
+  --danger-soft: #fbe9e7;
+  --warn: #8a5a00;
+  --font-display: "Space Grotesk", "Noto Sans Gujarati", "Noto Sans Devanagari", system-ui, sans-serif;
+  --font-body: "Inter", "Noto Sans Gujarati", "Noto Sans Devanagari", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #0e171b; --surface: #162228; --ink: #e5eef1; --muted: #93a5ae; --line: #2a3a42;
+    --accent: #52c3d2; --accent-ink: #06262b; --accent-soft: #15353b; --danger: #ff8f85; --danger-soft: #3a1c19; --warn: #f0c36b;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #0e171b; --surface: #162228; --ink: #e5eef1; --muted: #93a5ae; --line: #2a3a42;
+  --accent: #52c3d2; --accent-ink: #06262b; --accent-soft: #15353b; --danger: #ff8f85; --danger-soft: #3a1c19; --warn: #f0c36b;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+body { background: var(--bg); color: var(--ink); font-family: var(--font-body); font-size: 15px; line-height: 1.5; }
+body::before { content: ""; position: fixed; inset: 0 0 auto; height: env(safe-area-inset-top, 0px); z-index: 30; background: var(--surface); }
+h1, h2, h3 { font-family: var(--font-display); margin: 0; line-height: 1.2; text-wrap: balance; }
+button, input, select, textarea { font: inherit; color: inherit; }
+.wrap { max-width: 920px; margin: 0 auto; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
+.muted { color: var(--muted); }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+/* top bar */
+.top { position: sticky; top: env(safe-area-inset-top, 0px); z-index: 20; background: var(--surface); border-bottom: 1px solid var(--line); }
+.top .wrap { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 16px; padding-block: 8px 0; }
+.brand { font-family: var(--font-display); font-weight: 600; font-size: 18px; letter-spacing: -0.01em; padding-bottom: 8px; }
+.tabs { display: flex; gap: 4px; }
+.tabs a { display: inline-flex; align-items: center; gap: 8px; padding: 10px 14px; text-decoration: none; color: var(--muted); font-weight: 500; border-bottom: 3px solid transparent; }
+.tabs a[aria-current="page"] { color: var(--accent); border-bottom-color: var(--accent); }
+.pill, .count { display: inline-block; min-width: 22px; padding: 0 7px; border-radius: 99px; background: var(--accent-soft); color: var(--accent); font-size: 12px; font-weight: 600; text-align: center; line-height: 20px; font-variant-numeric: tabular-nums; }
+
+main.wrap { padding-block: 22px 40px; }
+body.has-sel main.wrap { padding-bottom: 120px; }
+.page-h { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 6px 16px; margin-bottom: 16px; }
+.page-h h1 { font-size: 24px; }
+.page-h p { margin: 0; font-size: 13px; }
+
+/* buttons */
+.btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 40px; padding: 0 16px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); color: var(--ink); font-weight: 500; cursor: pointer; text-decoration: none; }
+.btn:hover { border-color: var(--accent); }
+.btn.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+.btn.primary:hover { filter: brightness(1.06); }
+.btn.danger { background: var(--danger); border-color: var(--danger); color: var(--surface); }
+.btn.quiet { border-color: transparent; background: transparent; color: var(--accent); }
+.btn.sm { min-height: 34px; padding: 0 12px; font-size: 13px; }
+.btn[disabled] { opacity: .55; cursor: not-allowed; }
+label.btn:focus-within { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+/* form */
+.card { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 20px; }
+.grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 16px; }
+.grid > * { min-width: 0; }
+.field { display: flex; flex-direction: column; gap: 6px; }
+.field > label, .lbl { font-size: 13px; font-weight: 600; }
+.field input[type="text"], .field input[type="tel"], .field textarea, .toolbar input, .toolbar select {
+  width: 100%; min-height: 44px; padding: 9px 12px; border: 1px solid var(--line); border-radius: 8px; background: var(--bg); font-size: 16px;
+}
+.field textarea { resize: vertical; min-height: 88px; }
+.field input:focus, .field textarea:focus, .toolbar input:focus, .toolbar select:focus { outline: 2px solid var(--accent); outline-offset: 0; border-color: var(--accent); }
+.hint { font-size: 12px; color: var(--muted); min-height: 16px; }
+.hint.warn { color: var(--warn); }
+.sect { margin-top: 24px; padding-top: 20px; border-top: 1px solid var(--line); }
+.sect h2 { font-size: 15px; margin-bottom: 12px; }
+.uploads { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 16px; }
+.upl { display: flex; gap: 14px; align-items: flex-start; padding: 14px; border: 1px dashed var(--line); border-radius: 10px; min-width: 0; }
+.prev { flex: none; width: 96px; height: 96px; border-radius: 10px; background: var(--accent-soft); color: var(--accent); display: grid; place-items: center; overflow: hidden; }
+.prev.wide { width: 128px; }
+.prev img { width: 100%; height: 100%; object-fit: cover; }
+.prev.wide img { object-fit: contain; background: var(--bg); }
+.prev .pdf { font-weight: 700; font-size: 18px; letter-spacing: .04em; }
+.upl-body { display: flex; flex-direction: column; gap: 8px; min-width: 0; flex: 1; }
+.upl-body .name { font-size: 12px; color: var(--muted); overflow-wrap: anywhere; }
+.row-btns { display: flex; flex-wrap: wrap; gap: 8px; }
+.actions { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin-top: 24px; }
+.status { font-size: 14px; min-height: 20px; margin-top: 12px; }
+.status.err { color: var(--danger); }
+.status a { color: var(--accent); font-weight: 600; }
+.banner { background: var(--danger-soft); color: var(--danger); border-radius: 8px; padding: 10px 14px; margin-bottom: 16px; font-size: 14px; }
+
+/* list */
+.toolbar { display: grid; grid-template-columns: 1fr auto; gap: 10px; margin-bottom: 12px; }
+.toolbar > * { min-width: 0; }
+.toolbar .search { grid-column: 1 / -1; }
+.toolbar select { background: var(--surface); }
+.info { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 14px; font-size: 13px; color: var(--muted); }
+.dept { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; margin-bottom: 14px; overflow: hidden; }
+.dept-h { display: flex; align-items: center; gap: 12px; padding: 4px 14px 4px 14px; background: var(--accent-soft); }
+.dept-title { flex: 1; margin: 0; min-width: 0; font-size: 16px; }
+.dept-t { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 46px; background: none; border: 0; padding: 0; cursor: pointer; text-align: left; font-family: var(--font-display); font-weight: 600; font-size: 16px; color: var(--accent); }
+.dept-t .nm { overflow-wrap: anywhere; }
+.dept-t svg { flex: none; transition: transform .15s; }
+.dept-t[aria-expanded="false"] svg { transform: rotate(-90deg); }
+.desig { padding: 4px 14px 8px; }
+.desig + .desig { border-top: 1px solid var(--line); }
+.desig-h { display: flex; align-items: center; gap: 12px; padding: 10px 0 4px; font-size: 12px; font-weight: 600; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); cursor: pointer; }
+.desig-n { overflow-wrap: anywhere; }
+.cb { width: 20px; height: 20px; flex: none; accent-color: var(--accent); cursor: pointer; margin: 0; }
+.rows { list-style: none; margin: 0; padding: 0; }
+.row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; padding: 8px 6px; margin: 0 -6px; border-radius: 8px; }
+.row.on { background: var(--accent-soft); }
+.who { flex: 1 1 200px; min-width: 0; display: flex; align-items: center; gap: 12px; background: none; border: 0; padding: 0; text-align: left; cursor: pointer; }
+.ava { flex: none; width: 48px; height: 48px; border-radius: 10px; overflow: hidden; background: var(--accent-soft); color: var(--accent); display: grid; place-items: center; font-family: var(--font-display); font-weight: 600; font-size: 18px; border: 1px solid var(--line); }
+.row.on .ava { background: var(--surface); }
+.ava img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.wt { display: flex; flex-direction: column; min-width: 0; }
+.wt strong { font-weight: 600; overflow-wrap: anywhere; }
+.sub { font-size: 13px; color: var(--muted); overflow-wrap: anywhere; }
+.tag { display: inline-block; margin-left: 6px; padding: 0 6px; border-radius: 4px; background: var(--accent-soft); color: var(--accent); font-size: 11px; font-weight: 600; }
+.empty { text-align: center; padding: 44px 20px; }
+.empty h2 { font-size: 18px; margin-bottom: 6px; }
+.empty p { margin: 0 0 16px; color: var(--muted); }
+.foot { margin-top: 28px; padding-top: 16px; border-top: 1px solid var(--line); font-size: 13px; color: var(--muted); display: flex; flex-wrap: wrap; gap: 10px 16px; align-items: center; }
+.foot p { margin: 0; flex: 1 1 260px; }
+
+/* selection bar */
+.selbar { position: fixed; left: 0; right: 0; bottom: 0; z-index: 25; background: var(--surface); border-top: 1px solid var(--line); box-shadow: 0 -6px 20px rgba(0,0,0,.08); padding-top: 10px; padding-bottom: calc(10px + env(safe-area-inset-bottom, 0px)); }
+.selbar .wrap { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; }
+.selbar .n { font-weight: 600; margin-right: auto; font-variant-numeric: tabular-nums; }
+.chk { display: inline-flex; align-items: center; gap: 8px; font-size: 14px; cursor: pointer; }
+
+/* dialog */
+dialog { width: min(520px, calc(100% - 32px)); max-height: 90vh; padding: 0; border: 1px solid var(--line); border-radius: 14px; background: var(--surface); color: var(--ink); overflow: auto; }
+dialog::backdrop { background: rgba(8, 16, 20, .55); }
+.dlg-h { display: flex; gap: 14px; align-items: center; padding: 18px 18px 14px; }
+.dlg-h .big { flex: none; width: 76px; height: 76px; border-radius: 12px; overflow: hidden; background: var(--accent-soft); color: var(--accent); display: grid; place-items: center; font-family: var(--font-display); font-size: 28px; font-weight: 600; }
+.dlg-h .big img { width: 100%; height: 100%; object-fit: cover; }
+.dlg-h h2 { font-size: 20px; overflow-wrap: anywhere; }
+.dlg-h .x { margin-left: auto; align-self: flex-start; }
+.dlg-b { padding: 0 18px 8px; }
+dl.kv { display: grid; grid-template-columns: 120px 1fr; gap: 10px 14px; margin: 0; }
+dl.kv dt { color: var(--muted); font-size: 13px; }
+dl.kv dd { margin: 0; overflow-wrap: anywhere; white-space: pre-wrap; }
+.aad { display: block; max-width: 100%; max-height: 260px; margin-top: 8px; border-radius: 8px; border: 1px solid var(--line); background: var(--bg); }
+.dlg-f { display: flex; flex-wrap: wrap; gap: 8px; padding: 14px 18px 18px; border-top: 1px solid var(--line); margin-top: 12px; }
+.dlg-f .sp { margin-right: auto; }
+.confirm { width: 100%; background: var(--danger-soft); color: var(--danger); border-radius: 8px; padding: 10px 12px; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; font-size: 14px; }
+.confirm span { margin-right: auto; }
+
+.toast { position: fixed; left: 50%; bottom: calc(86px + env(safe-area-inset-bottom, 0px)); transform: translateX(-50%); z-index: 40; max-width: calc(100% - 32px); background: var(--ink); color: var(--bg); padding: 10px 16px; border-radius: 8px; font-size: 14px; box-shadow: 0 6px 24px rgba(0,0,0,.25); }
+.sync{font-family:var(--font-body);font-size:12px;font-weight:500;margin-left:8px;color:var(--muted)}.sync.err{color:var(--danger)}
+.bk { margin-bottom: 16px; }
+.bk h2 { font-size: 16px; margin-bottom: 6px; }
+.bk p { margin: 0 0 12px; }
+.bk .chk { margin-top: 12px; align-items: flex-start; }
+.bk .chk .cb { margin-top: 2px; }
+@media (max-width: 520px) {
+  .tabs a { padding: 10px 9px; }
+  .page-h h1 { font-size: 21px; }
+  .card { padding: 16px; }
+  dl.kv { grid-template-columns: 1fr; gap: 2px; }
+  dl.kv dd { margin-bottom: 8px; }
+}
+@media (prefers-reduced-motion: reduce) { .dept-t svg { transition: none; } }
+</style>
+
+</head>
+<body>
+<header class="top">
+  <div class="wrap">
+    <div class="brand">Worker Register <span class="sync" id="sync" role="status" aria-live="polite"></span></div>
+    <nav class="tabs" aria-label="Pages">
+      <a href="#add" id="tab-add">Add worker</a>
+      <a href="#list" id="tab-list">Worker list <span class="pill" id="count">0</span></a>
+      <a href="#backup" id="tab-backup">Backup</a>
+    </nav>
+  </div>
+</header>
+
+<main class="wrap" id="gate">
+  <div class="card empty" style="margin-top:40px">
+    <h2>Sign in to open your worker register</h2>
+    <p id="gate-msg">Workers, photos and Aadhaar files are stored in a folder named "Worker Register" in your own Google Drive.</p>
+    <button type="button" class="btn primary" id="gate-btn">Sign in with Google</button>
+  </div>
+</main>
+<main class="wrap" id="app" hidden>
+  <!-- PAGE 1: add / edit -->
+  <section id="page-add" hidden>
+    <div class="page-h">
+      <h1 id="form-title">Add worker</h1>
+      <p class="muted">Every field is optional. Details are saved to your Google Drive.</p>
+    </div>
+    <form id="form" class="card" autocomplete="off" novalidate>
+      <div class="grid">
+        <div class="field"><label for="f-name">Worker name</label><input type="text" id="f-name" placeholder="e.g. Ramesh Patel"></div>
+        <div class="field"><label for="f-mobile">Mobile number</label><input type="tel" id="f-mobile" inputmode="tel" placeholder="e.g. 98765 43210"><div class="hint" id="mobile-hint"></div></div>
+        <div class="field"><label for="f-dept">Department</label><input type="text" id="f-dept" list="dl-dept" placeholder="e.g. Stitching"></div>
+        <div class="field"><label for="f-desig">Designation</label><input type="text" id="f-desig" list="dl-desig" placeholder="e.g. Supervisor"></div>
+        <div class="field"><label for="f-ref">Reference by</label><input type="text" id="f-ref" placeholder="Who referred this worker"></div>
+      </div>
+      <datalist id="dl-dept"></datalist><datalist id="dl-desig"></datalist>
+      <div class="field" style="margin-top:16px"><label for="f-other">Other details</label><textarea id="f-other" placeholder="Address, joining date, skills, notes"></textarea></div>
+
+      <div class="sect">
+        <h2>Photo and Aadhaar</h2>
+        <div class="uploads">
+          <div class="upl">
+            <div class="prev" id="photo-prev" aria-hidden="true"></div>
+            <div class="upl-body">
+              <span class="lbl">Worker photo</span>
+              <div class="row-btns">
+                <label class="btn sm" for="photoIn">Choose photo</label>
+                <button type="button" class="btn sm quiet" id="photo-rm" hidden>Remove</button>
+              </div>
+              <input class="sr" type="file" id="photoIn" accept="image/*">
+              <div class="hint" id="photo-hint">JPG or PNG. On a phone you can take a new picture.</div>
+            </div>
+          </div>
+          <div class="upl">
+            <div class="prev wide" id="aad-prev" aria-hidden="true"></div>
+            <div class="upl-body">
+              <span class="lbl">Aadhaar card (photo or PDF)</span>
+              <div class="row-btns">
+                <label class="btn sm" for="aadIn">Choose file</label>
+                <button type="button" class="btn sm quiet" id="aad-rm" hidden>Remove</button>
+              </div>
+              <input class="sr" type="file" id="aadIn" accept="image/*,application/pdf,.pdf">
+              <div class="name" id="aad-name"></div>
+              <div class="hint" id="aad-hint">Image or PDF, up to 10 MB.</div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="actions">
+        <button type="submit" class="btn primary" id="save-btn">Save worker</button>
+        <button type="button" class="btn" id="cancel-edit" hidden>Cancel edit</button>
+      </div>
+      <div class="status" id="form-status" role="status" aria-live="polite"></div>
+    </form>
+  </section>
+
+  <!-- PAGE 2: list -->
+  <section id="page-list" hidden>
+    <div class="page-h">
+      <h1>Worker list</h1>
+      <p class="muted">Grouped by department and designation.</p>
+    </div>
+    <div id="toolbar" class="toolbar" hidden>
+      <input class="search" type="search" id="q" placeholder="Search name, mobile, department, designation, reference" aria-label="Search workers">
+      <select id="fdept" aria-label="Filter by department"></select>
+      <button type="button" class="btn" id="sel-all">Select all shown</button>
+    </div>
+    <div class="info" id="info" hidden></div>
+    <div id="groups"></div>
+    <div class="foot" id="foot" hidden>
+      <p>Everything is stored in the "Worker Register" folder in your Google Drive.</p>
+      <a class="btn sm" href="#backup">Drive and backup</a>
+    </div>
+  </section>
+
+  <!-- PAGE 3: backup -->
+  <section id="page-backup" hidden>
+    <div class="page-h">
+      <h1>Drive and backup</h1>
+      <p class="muted">A backup file contains Aadhaar files exactly as stored. Keep it somewhere private.</p>
+    </div>
+
+    <div class="card bk">
+      <h2>Backup file</h2>
+      <p class="muted">One .json file holding every worker, photo and Aadhaar file. Save it anywhere and restore it here later.</p>
+      <div class="row-btns">
+        <button type="button" class="btn primary" id="bk-export">Save backup file</button>
+        <label class="btn" for="bk-import">Restore from file</label>
+        <input class="sr" type="file" id="bk-import" accept=".json,application/json">
+      </div>
+    </div>
+
+    <div class="card bk">
+      <h2>Google Drive</h2>
+      <p class="muted">All data is saved to the "Worker Register" folder in your Drive as soon as you save a worker. Open the same address on any phone or computer and sign in with the same Google account to see the same workers.</p>
+      <div class="row-btns">
+        <a class="btn" id="drive-open" href="#" target="_blank" rel="noopener">Open folder in Drive</a>
+        <button type="button" class="btn" id="drive-reload">Reload from Drive</button>
+        <button type="button" class="btn quiet" id="drive-out">Sign out</button>
+      </div>
+    </div>
+  </section>
+</main>
+
+<div class="selbar" id="selbar" hidden>
+  <div class="wrap">
+    <span class="n" id="sel-n">0 selected</span>
+    <label class="chk"><input class="cb" type="checkbox" id="with-photos" checked> Include photos</label>
+    <button type="button" class="btn quiet" id="sel-clear">Clear</button>
+    <button type="button" class="btn primary" id="pdf-btn">Download PDF</button>
+  </div>
+</div>
+
+<dialog id="dlg" aria-label="Worker details"></dialog>
+<div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
+
+<script>
+(function () {
+  "use strict";
+  const $ = (s) => document.querySelector(s);
+  const esc = (s) => String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  const nk = (s) => String(s || "").trim().replace(/\s+/g, " ").toLowerCase();
+  const collator = new Intl.Collator(undefined, { sensitivity: "base", numeric: true });
+  const plural = (n, w) => n + " " + w + (n === 1 ? "" : "s");
+  const newId = () => (crypto.randomUUID ? crypto.randomUUID() : "w" + Date.now().toString(36) + Math.random().toString(36).slice(2, 8));
+  const ymd = () => { const d = new Date(); return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0"); };
+  const fmtSize = (n) => (n >= 1048576 ? (n / 1048576).toFixed(1) + " MB" : Math.max(1, Math.round(n / 1024)) + " KB");
+  const safeName = (s) => (String(s || "").replace(/[^\p{L}\p{N} ._-]/gu, "").trim().replace(/\s+/g, "-") || "Worker");
+  const initial = (w) => { const c = Array.from((w.name || "").trim())[0]; return c ? c.toUpperCase() : "#"; };
+
+  /* ---------- Google Drive storage ---------- */
+  const CLIENT_ID = "696739935124-vb2j8npah05a27mnal92jkr3gdjjregc.apps.googleusercontent.com";
+  const SCOPE = "https://www.googleapis.com/auth/drive.file";
+  const API = "https://www.googleapis.com/drive/v3/files", UP = "https://www.googleapis.com/upload/drive/v3/files";
+  const FIELDS = ["id", "name", "department", "designation", "mobile", "reference", "other", "created", "updated", "photoId", "aadhaarId", "aadhaarType", "aadhaarName"];
+  let tok = null, tokExp = 0, tc = null, tcWait = null, folderId = null, idxId = null;
+  const loadGsi = () => new Promise((res, rej) => {
+    if (window.google && google.accounts && google.accounts.oauth2) return res();
+    const sc = document.createElement("script"); sc.src = "https://accounts.google.com/gsi/client"; sc.async = true;
+    sc.onload = () => res(); sc.onerror = () => rej(new Error("gsi")); document.head.appendChild(sc);
+  });
+  async function getToken() {
+    if (tok && Date.now() < tokExp - 60000) return tok;
+    await loadGsi();
+    return new Promise((res, rej) => {
+      const timer = setTimeout(() => { tcWait = null; rej(new Error("timeout")); }, 20000);
+      tcWait = { ok: (r) => { clearTimeout(timer); tok = r.access_token; tokExp = Date.now() + (+r.expires_in || 3600) * 1000; res(tok); }, fail: (e) => { clearTimeout(timer); rej(e); } };
+      if (!tc) tc = google.accounts.oauth2.initTokenClient({
+        client_id: CLIENT_ID, scope: SCOPE,
+        callback: (r) => { const w = tcWait; tcWait = null; if (!w) return; r.error ? w.fail(new Error(r.error)) : w.ok(r); },
+        error_callback: (e) => { const w = tcWait; tcWait = null; if (w) w.fail(new Error((e && e.type) || "popup")); }
+      });
+      tc.requestAccessToken({ prompt: "" });
+    });
+  }
+  async function api(url, opt, retry) {
+    const t = await getToken();
+    const r = await fetch(url, Object.assign({}, opt, { headers: Object.assign({}, (opt && opt.headers) || {}, { Authorization: "Bearer " + t }) }));
+    if (r.status === 401 && retry !== false) { tok = null; return api(url, opt, false); }
+    if (!r.ok) { const e = new Error("drive " + r.status); e.status = r.status; throw e; }
+    return r;
+  }
+  const q = (s) => encodeURIComponent(s);
+  function multipart(meta, blob) {
+    const b = "wr" + Math.random().toString(36).slice(2);
+    return { ct: "multipart/related; boundary=" + b, body: new Blob(["--" + b + "\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n" + JSON.stringify(meta) + "\r\n--" + b + "\r\nContent-Type: " + (blob.type || "application/octet-stream") + "\r\n\r\n", blob, "\r\n--" + b + "--"]) };
+  }
+  async function upload(name, blob, existing) {
+    if (existing) {
+      try { const m = multipart({ name }, blob); return (await (await api(UP + "/" + existing + "?uploadType=multipart&fields=id", { method: "PATCH", headers: { "Content-Type": m.ct }, body: m.body })).json()).id; }
+      catch (e) { if (e.status !== 404) throw e; }
+    }
+    const m = multipart({ name, parents: [folderId] }, blob);
+    return (await (await api(UP + "?uploadType=multipart&fields=id", { method: "POST", headers: { "Content-Type": m.ct }, body: m.body })).json()).id;
+  }
+  async function removeFile(id) { if (!id) return; try { await api(API + "/" + id, { method: "DELETE" }); } catch (e) { if (e.status !== 404) throw e; } }
+  async function findOne(query) { const j = await (await api(API + "?pageSize=1&fields=files(id)&q=" + q(query))).json(); return j.files && j.files[0] ? j.files[0].id : null; }
+  let queue = Promise.resolve();
+  const enqueue = (fn) => { const p = queue.then(fn); queue = p.catch(() => {}); return p; };
+  const store = {
+    async open() {
+      folderId = await findOne("name='Worker Register' and mimeType='application/vnd.google-apps.folder' and trashed=false");
+      if (!folderId) folderId = (await (await api(API + "?fields=id", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ name: "Worker Register", mimeType: "application/vnd.google-apps.folder" }) })).json()).id;
+      idxId = await findOne("name='workers.json' and '" + folderId + "' in parents and trashed=false");
+    },
+    async all() {
+      if (!idxId) return [];
+      const data = JSON.parse(await (await api(API + "/" + idxId + "?alt=media")).text());
+      return ((data && data.workers) || []).map((r) => Object.assign({}, r, { thumb: r.thumb ? fromDataUrl(r.thumb) : null, _td: r.thumb || null, photo: null, aadhaar: null }));
+    },
+    async fetchFile(id) { return (await api(API + "/" + id + "?alt=media")).blob(); },
+    putMany(list) { return enqueue(async () => {
+      for (const w of list) {
+        const base = workers.find((x) => x.id === w.id);
+        const tag = safeName(w.name) + "-" + w.id.slice(0, 6);
+        for (const [f, idk, nm] of [["photo", "photoId", tag + "-photo.jpg"], ["aadhaar", "aadhaarId", tag + "-aadhaar." + (w.aadhaarType === "pdf" ? "pdf" : "jpg")]]) {
+          const prior = w[idk] || (base && base[idk]) || null;
+          if (w[f]) { if (!base || w[f] !== base[f] || !w[idk]) w[idk] = await upload(nm, w[f], prior); }
+          else if (prior) { await removeFile(prior); w[idk] = null; }
+        }
+      }
+      const map = new Map(workers.map((x) => [x.id, x])); list.forEach((w) => map.set(w.id, w));
+      await writeIndex([...map.values()]);
+    }); },
+    put(w) { return this.putMany([w]); },
+    del(w) { return enqueue(async () => {
+      await removeFile(w.photoId); await removeFile(w.aadhaarId);
+      await writeIndex(workers.filter((x) => x.id !== w.id));
+    }); }
+  };
+  async function writeIndex(list) {
+    const out = [];
+    for (const w of list) {
+      const o = {}; FIELDS.forEach((k) => { o[k] = w[k] == null ? null : w[k]; });
+      o.thumb = w.thumb ? (w._td || (w._td = await toDataUrl(w.thumb))) : null; out.push(o);
+    }
+    idxId = await upload("workers.json", new Blob([JSON.stringify({ app: "worker-register", version: 2, workers: out })], { type: "application/json" }), idxId);
+  }
+  async function ensure(w, f) {
+    if (w[f] || !w[f + "Id"]) return;
+    const b = await store.fetchFile(w[f + "Id"]);
+    w[f] = new Blob([b], { type: f === "aadhaar" && w.aadhaarType === "pdf" ? "application/pdf" : "image/jpeg" });
+  }
+
+  /* ---------- state ---------- */
+  let workers = [];
+  const dl = { save: async ({ filename, data }) => {
+    const b = data instanceof Blob ? data : new Blob([data]), u = URL.createObjectURL(b), a = document.createElement("a");
+    a.href = u; a.download = filename; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(u), 5000);
+  } };
+  let syncT; function setSync(m, err) { const e = $("#sync"); e.textContent = m; e.className = "sync" + (err ? " err" : ""); clearTimeout(syncT); if (m && !err) syncT = setTimeout(() => { e.textContent = ""; }, 3500); }
+  const state = { q: "", dept: "", sel: new Set(), collapsed: new Set(), view: [], editing: null };
+  const byId = (id) => workers.find((w) => w.id === id);
+
+  const urlCache = new Map();
+  function url(w, f) {
+    const b = w[f]; if (!b) return "";
+    const k = w.id + f; let e = urlCache.get(k);
+    if (!e || e.blob !== b) { if (e) URL.revokeObjectURL(e.u); e = { blob: b, u: URL.createObjectURL(b) }; urlCache.set(k, e); }
+    return e.u;
+  }
+
+  let toastTimer;
+  function toast(msg, ms) {
+    const t = $("#toast"); t.textContent = msg; t.hidden = false;
+    clearTimeout(toastTimer); toastTimer = setTimeout(() => { t.hidden = true; }, ms || 3200);
+  }
+
+  /* ---------- images ---------- */
+  async function loadBitmap(file) {
+    try { return await createImageBitmap(file); }
+    catch (e) {
+      return await new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = rej; i.src = URL.createObjectURL(file); });
+    }
+  }
+  const toBlob = (cv, type, q) => new Promise((r) => cv.toBlob(r, type, q));
+  async function shrink(file, max, q) {
+    const b = await loadBitmap(file);
+    const sw = b.width || b.naturalWidth, sh = b.height || b.naturalHeight;
+    const k = Math.min(1, max / Math.max(sw, sh));
+    const cv = document.createElement("canvas"); cv.width = Math.round(sw * k); cv.height = Math.round(sh * k);
+    const c = cv.getContext("2d"); c.fillStyle = "#fff"; c.fillRect(0, 0, cv.width, cv.height); c.drawImage(b, 0, 0, cv.width, cv.height);
+    const out = await toBlob(cv, "image/jpeg", q);
+    if (!out) throw new Error("encode");
+    return out;
+  }
+  async function squareThumb(blob, size) {
+    const b = await loadBitmap(blob);
+    const sw = b.width || b.naturalWidth, sh = b.height || b.naturalHeight, s = Math.min(sw, sh);
+    const cv = document.createElement("canvas"); cv.width = cv.height = size;
+    const c = cv.getContext("2d"); c.fillStyle = "#fff"; c.fillRect(0, 0, size, size);
+    c.drawImage(b, (sw - s) / 2, (sh - s) / 2, s, s, 0, 0, size, size);
+    return toBlob(cv, "image/jpeg", 0.8);
+  }
+
+  /* ---------- grouping ---------- */
+  function groupize(list) {
+    const depts = new Map();
+    for (const w of list) {
+      const dk = "~" + nk(w.department), gk = "~" + nk(w.designation);
+      let d = depts.get(dk);
+      if (!d) { d = { key: dk, label: (w.department || "").trim() || "No department", none: !nk(w.department), count: 0, map: new Map() }; depts.set(dk, d); }
+      let g = d.map.get(gk);
+      if (!g) { g = { key: gk, label: (w.designation || "").trim() || "No designation", none: !nk(w.designation), items: [] }; d.map.set(gk, g); }
+      g.items.push(w); d.count++;
+    }
+    const cmp = (a, b) => (a.none !== b.none ? (a.none ? 1 : -1) : collator.compare(a.label, b.label));
+    return [...depts.values()].sort(cmp).map((d) => ({
+      key: d.key, label: d.label, count: d.count,
+      groups: [...d.map.values()].sort(cmp).map((g) => { g.items.sort((a, b) => collator.compare(a.name || "￿", b.name || "￿")); return g; })
+    }));
+  }
+  function visibleWorkers() {
+    const q = state.q.trim().toLowerCase(), qd = q.replace(/\D/g, "");
+    return workers.filter((w) => {
+      if (state.dept && "~" + nk(w.department) !== state.dept) return false;
+      if (!q) return true;
+      const hay = [w.name, w.department, w.designation, w.mobile, w.reference, w.other].join("\n").toLowerCase();
+      return hay.includes(q) || (qd.length >= 3 && String(w.mobile || "").replace(/\D/g, "").includes(qd));
+    });
+  }
+
+  /* ---------- routing ---------- */
+  function route() {
+    const r = location.hash === "#list" ? "list" : location.hash === "#backup" ? "backup" : "add";
+    $("#page-add").hidden = r !== "add"; $("#page-list").hidden = r !== "list"; $("#page-backup").hidden = r !== "backup";
+    ["add", "list", "backup"].forEach((k) => $("#tab-" + k).setAttribute("aria-current", r === k ? "page" : "false"));
+    if (r === "list") renderList();
+    if (r === "backup") renderBackup();
+    updateSelBar();
+    window.scrollTo(0, 0);
+  }
+  $("#tab-add").addEventListener("click", () => { if (state.editing) resetForm(); });
+
+  /* ---------- add / edit form ---------- */
+  const F = { name: $("#f-name"), dept: $("#f-dept"), desig: $("#f-desig"), mobile: $("#f-mobile"), ref: $("#f-ref"), other: $("#f-other") };
+  const blank = () => ({ photo: null, thumb: null, aadhaar: null, aadhaarType: null, aadhaarName: "" });
+  let draft = blank();
+  const draftUrls = {};
+  const dUrl = (k) => { const b = draft[k]; if (draftUrls[k]) { URL.revokeObjectURL(draftUrls[k].u); delete draftUrls[k]; } if (!b) return ""; draftUrls[k] = { u: URL.createObjectURL(b) }; return draftUrls[k].u; };
+  const personSvg = '<svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 3.6-7 8-7s8 3 8 7"/></svg>';
+  const cardSvg = '<svg width="44" height="44" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="9" cy="11" r="2"/><path d="M6 16c.6-1.4 1.8-2 3-2s2.4.6 3 2M15 10h3M15 13h3"/></svg>';
+
+  function renderDraft() {
+    const pu = dUrl("photo");
+    $("#photo-prev").innerHTML = pu ? '<img alt="" src="' + pu + '">' : personSvg;
+    $("#photo-rm").hidden = !draft.photo;
+    if (draft.aadhaar && draft.aadhaarType === "image") { const au = dUrl("aadhaar"); $("#aad-prev").innerHTML = '<img alt="" src="' + au + '">'; }
+    else if (draft.aadhaar) { dUrl("aadhaar"); $("#aad-prev").innerHTML = '<span class="pdf">PDF</span>'; }
+    else { dUrl("aadhaar"); $("#aad-prev").innerHTML = cardSvg; }
+    $("#aad-rm").hidden = !draft.aadhaar;
+    $("#aad-name").textContent = draft.aadhaar ? draft.aadhaarName + " · " + fmtSize(draft.aadhaar.size) : "";
+  }
+  function formMsg(msg, isErr, html) {
+    const s = $("#form-status"); s.className = "status" + (isErr ? " err" : "");
+    if (html) s.innerHTML = html; else s.textContent = msg || "";
+  }
+  function refreshSuggestions() {
+    const uniq = (f) => { const m = new Map(); workers.forEach((w) => { const v = (w[f] || "").trim(); if (v && !m.has(nk(v))) m.set(nk(v), v); }); return [...m.values()].sort(collator.compare); };
+    $("#dl-dept").innerHTML = uniq("department").map((v) => '<option value="' + esc(v) + '">').join("");
+    $("#dl-desig").innerHTML = uniq("designation").map((v) => '<option value="' + esc(v) + '">').join("");
+  }
+  function resetForm() {
+    state.editing = null; $("#form").reset(); draft = blank(); renderDraft();
+    $("#form-title").textContent = "Add worker"; $("#save-btn").textContent = "Save worker"; $("#cancel-edit").hidden = true;
+    $("#mobile-hint").textContent = ""; $("#mobile-hint").className = "hint"; formMsg("");
+  }
+  async function startEdit(id) {
+    const w = byId(id); if (!w) return;
+    try { if (w.photoId || w.aadhaarId) { setSync("Loading files…"); await Promise.all([ensure(w, "photo"), ensure(w, "aadhaar")]); setSync(""); } }
+    catch (e) { setSync("Could not load files", true); toast("Could not load this worker's files from Drive. Check your connection."); return; }
+    resetForm(); state.editing = id;
+    F.name.value = w.name || ""; F.dept.value = w.department || ""; F.desig.value = w.designation || "";
+    F.mobile.value = w.mobile || ""; F.ref.value = w.reference || ""; F.other.value = w.other || "";
+    draft = { photo: w.photo || null, thumb: w.thumb || null, aadhaar: w.aadhaar || null, aadhaarType: w.aadhaarType || null, aadhaarName: w.aadhaarName || "" };
+    renderDraft(); checkMobile();
+    $("#form-title").textContent = "Edit worker"; $("#save-btn").textContent = "Update worker"; $("#cancel-edit").hidden = false;
+    if (location.hash === "#add") route(); else location.hash = "add";
+  }
+  function checkMobile() {
+    let d = F.mobile.value.replace(/\D/g, ""); if (d.length === 12 && d.startsWith("91")) d = d.slice(2);
+    const h = $("#mobile-hint");
+    if (d.length && d.length !== 10) { h.textContent = "Indian mobile numbers have 10 digits. You can still save this."; h.className = "hint warn"; }
+    else { h.textContent = ""; h.className = "hint"; }
+  }
+  F.mobile.addEventListener("input", checkMobile);
+
+  $("#photoIn").addEventListener("change", async (e) => {
+    const f = e.target.files[0]; e.target.value = ""; if (!f) return;
+    $("#photo-hint").textContent = "Processing photo…";
+    try { const p = await shrink(f, 900, 0.85); draft.photo = p; draft.thumb = await squareThumb(p, 240); $("#photo-hint").textContent = "Photo added."; renderDraft(); }
+    catch (err) { $("#photo-hint").textContent = "That image could not be read. Try a JPG or PNG photo."; }
+  });
+  $("#photo-rm").addEventListener("click", () => { draft.photo = draft.thumb = null; $("#photo-hint").textContent = "Photo removed."; renderDraft(); });
+  $("#aadIn").addEventListener("change", async (e) => {
+    const f = e.target.files[0]; e.target.value = ""; if (!f) return;
+    const hint = $("#aad-hint"); hint.textContent = "Processing file…";
+    try {
+      if (f.type === "application/pdf" || /\.pdf$/i.test(f.name)) {
+        if (f.size > 10 * 1048576) { hint.textContent = "That PDF is larger than 10 MB. Choose a smaller file."; return; }
+        draft.aadhaar = new Blob([f], { type: "application/pdf" }); draft.aadhaarType = "pdf"; draft.aadhaarName = f.name;
+      } else {
+        draft.aadhaar = await shrink(f, 1800, 0.85); draft.aadhaarType = "image"; draft.aadhaarName = f.name.replace(/\.[^.]+$/, "") + ".jpg";
+      }
+      hint.textContent = "Aadhaar file added."; renderDraft();
+    } catch (err) { hint.textContent = "That file could not be read. Choose a JPG, PNG or PDF."; }
+  });
+  $("#aad-rm").addEventListener("click", () => { draft.aadhaar = null; draft.aadhaarType = null; draft.aadhaarName = ""; $("#aad-hint").textContent = "Aadhaar file removed."; renderDraft(); });
+  $("#cancel-edit").addEventListener("click", () => { resetForm(); location.hash = "list"; });
+
+  $("#form").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const v = { name: F.name.value.trim(), department: F.dept.value.trim(), designation: F.desig.value.trim(), mobile: F.mobile.value.trim(), reference: F.ref.value.trim(), other: F.other.value.trim() };
+    if (!Object.values(v).some(Boolean) && !draft.photo && !draft.aadhaar) { formMsg("Fill in at least one detail or attach a file before saving.", true); F.name.focus(); return; }
+    const btn = $("#save-btn"); btn.disabled = true;
+    const base = state.editing ? byId(state.editing) : null;
+    const w = Object.assign({ id: base ? base.id : newId() }, v, { photo: draft.photo, thumb: draft.thumb, aadhaar: draft.aadhaar, aadhaarType: draft.aadhaarType, aadhaarName: draft.aadhaarName, photoId: base ? base.photoId : null, aadhaarId: base ? base.aadhaarId : null, created: base ? base.created : Date.now(), updated: Date.now() });
+    formMsg("Saving to Google Drive…"); setSync("Saving…");
+    try { await store.put(w); setSync("Saved to Drive"); }
+    catch (err) { setSync("Not saved", true); formMsg(err && err.status === 401 || /timeout|popup|access_denied/.test((err && err.message) || "") ? "Your Google session expired. Use Sign out on the Drive page, sign in again, then save once more." : "Could not save to Google Drive. Check your connection and try again. Nothing was lost on this page.", true); btn.disabled = false; return; }
+    const i = workers.findIndex((x) => x.id === w.id); if (i >= 0) workers[i] = w; else workers.push(w);
+    btn.disabled = false; afterChange();
+    const wasEdit = !!state.editing, label = w.name || "worker";
+    resetForm();
+    if (wasEdit) { toast("Updated " + label); location.hash = "list"; }
+    else { formMsg("", false, "Saved " + esc(label) + ". Add another worker, or <a href=\"#list\">open the list</a>."); F.name.focus(); }
+  });
+
+  /* ---------- list ---------- */
+  const chev = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>';
+  function rowHtml(w) {
+    const th = w.thumb ? '<img src="' + url(w, "thumb") + '" alt="" loading="lazy">' : esc(initial(w));
+    const meta = [w.mobile ? esc(w.mobile) : "", w.reference ? "Ref: " + esc(w.reference) : ""].filter(Boolean).join(" · ");
+    return '<li class="row" data-id="' + esc(w.id) + '">' +
+      '<input class="cb" type="checkbox" data-act="sel" data-id="' + esc(w.id) + '" aria-label="Select ' + esc(w.name || "worker") + '">' +
+      '<button type="button" class="who" data-act="view" data-id="' + esc(w.id) + '"><span class="ava">' + th + '</span><span class="wt"><strong>' + esc(w.name || "Unnamed worker") + (w.aadhaar ? '<span class="tag">Aadhaar</span>' : "") + '</strong><span class="sub">' + (meta || "No contact details") + '</span></span></button>' +
+      '<button type="button" class="btn sm" data-act="edit" data-id="' + esc(w.id) + '">Edit</button></li>';
+  }
+  function renderList() {
+    const has = workers.length > 0;
+    $("#toolbar").hidden = !has; $("#info").hidden = !has; $("#foot").hidden = !has;
+    const all = groupize(workers), sel = $("#fdept");
+    sel.innerHTML = '<option value="">All departments</option>' + all.map((g) => '<option value="' + esc(g.key) + '">' + esc(g.label) + " (" + g.count + ")</option>").join("");
+    sel.value = state.dept; if (sel.value !== state.dept) { state.dept = ""; sel.value = ""; }
+    const vis = visibleWorkers(); state.view = groupize(vis);
+    const box = $("#groups");
+    if (!has) {
+      box.innerHTML = '<div class="card empty"><h2>No workers added yet</h2><p>Add the first worker and they will appear here, grouped by department and designation.</p><a class="btn primary" href="#add">Add worker</a></div>';
+      return;
+    }
+    $("#info").innerHTML = "<span>Showing " + vis.length + " of " + plural(workers.length, "worker") + "</span>";
+    if (!vis.length) {
+      box.innerHTML = '<div class="card empty"><h2>No workers match</h2><p>Try a different name, number or department.</p><button type="button" class="btn" data-act="clearsearch">Clear search</button></div>';
+      syncChecks(); return;
+    }
+    const searching = !!state.q.trim();
+    box.innerHTML = state.view.map((g, di) => {
+      const open = searching || !state.collapsed.has(g.key);
+      return '<section class="dept"><div class="dept-h"><input class="cb" type="checkbox" data-act="seldept" data-d="' + di + '" aria-label="Select all in ' + esc(g.label) + '">' +
+        '<h3 class="dept-title"><button type="button" class="dept-t" data-act="toggle" data-d="' + di + '" aria-expanded="' + open + '">' + chev + '<span class="nm">' + esc(g.label) + '</span><span class="count">' + g.count + '</span></button></h3></div>' +
+        (open ? g.groups.map((s, si) => '<div class="desig"><label class="desig-h"><input class="cb" type="checkbox" data-act="seldesig" data-d="' + di + '" data-g="' + si + '"><span class="desig-n">' + esc(s.label) + '</span><span class="count">' + s.items.length + '</span></label><ul class="rows">' + s.items.map(rowHtml).join("") + "</ul></div>").join("") : "") + "</section>";
+    }).join("");
+    syncChecks();
+  }
+  function setIndet(el, ids) {
+    const n = ids.filter((id) => state.sel.has(id)).length;
+    el.checked = n > 0 && n === ids.length; el.indeterminate = n > 0 && n < ids.length;
+  }
+  function syncChecks() {
+    document.querySelectorAll('[data-act="sel"]').forEach((c) => { const on = state.sel.has(c.dataset.id); c.checked = on; c.closest(".row").classList.toggle("on", on); });
+    document.querySelectorAll('[data-act="seldept"]').forEach((c) => { const g = state.view[+c.dataset.d]; if (g) setIndet(c, g.groups.flatMap((s) => s.items.map((w) => w.id))); });
+    document.querySelectorAll('[data-act="seldesig"]').forEach((c) => { const g = state.view[+c.dataset.d]; if (g) setIndet(c, g.groups[+c.dataset.g].items.map((w) => w.id)); });
+    const vis = visibleWorkers(), allOn = vis.length > 0 && vis.every((w) => state.sel.has(w.id));
+    $("#sel-all").textContent = allOn ? "Unselect shown" : "Select all shown";
+    updateSelBar();
+  }
+  function toggleIds(ids, cb) { const on = cb.checked; ids.forEach((id) => (on ? state.sel.add(id) : state.sel.delete(id))); syncChecks(); }
+  function updateSelBar() {
+    const n = [...state.sel].filter((id) => byId(id)).length, show = n > 0 && location.hash === "#list";
+    $("#selbar").hidden = !show; document.body.classList.toggle("has-sel", show);
+    $("#sel-n").textContent = n + " selected";
+  }
+  $("#groups").addEventListener("click", (e) => {
+    const t = e.target.closest("[data-act]"); if (!t) return;
+    const a = t.dataset.act;
+    if (a === "view") openDetail(t.dataset.id);
+    else if (a === "edit") startEdit(t.dataset.id);
+    else if (a === "toggle") { const g = state.view[+t.dataset.d]; if (state.collapsed.has(g.key)) state.collapsed.delete(g.key); else state.collapsed.add(g.key); renderList(); }
+    else if (a === "clearsearch") { state.q = ""; $("#q").value = ""; renderList(); }
+  });
+  $("#groups").addEventListener("change", (e) => {
+    const t = e.target.closest("[data-act]"); if (!t) return;
+    if (t.dataset.act === "sel") { t.checked ? state.sel.add(t.dataset.id) : state.sel.delete(t.dataset.id); syncChecks(); }
+    else if (t.dataset.act === "seldept") toggleIds(state.view[+t.dataset.d].groups.flatMap((s) => s.items.map((w) => w.id)), t);
+    else if (t.dataset.act === "seldesig") toggleIds(state.view[+t.dataset.d].groups[+t.dataset.g].items.map((w) => w.id), t);
+  });
+  $("#q").addEventListener("input", (e) => { state.q = e.target.value; renderList(); });
+  $("#fdept").addEventListener("change", (e) => { state.dept = e.target.value; renderList(); });
+  $("#sel-all").addEventListener("click", () => {
+    const vis = visibleWorkers(), allOn = vis.length > 0 && vis.every((w) => state.sel.has(w.id));
+    vis.forEach((w) => (allOn ? state.sel.delete(w.id) : state.sel.add(w.id))); syncChecks();
+  });
+  $("#sel-clear").addEventListener("click", () => { state.sel.clear(); syncChecks(); });
+
+  /* ---------- details dialog ---------- */
+  const dlg = $("#dlg");
+  let dlgId = null;
+  async function openDetail(id) {
+    const w = byId(id); if (!w) return; dlgId = id;
+    try { if (w.photoId || w.aadhaarId) { setSync("Loading files…"); await Promise.all([ensure(w, "photo"), ensure(w, "aadhaar")]); setSync(""); } }
+    catch (e) { setSync("Could not load files", true); toast("Could not load this worker's files from Drive."); }
+    const big = w.photo ? '<img src="' + url(w, "photo") + '" alt="Photo of ' + esc(w.name || "worker") + '">' : esc(initial(w));
+    const sub = [w.designation, w.department].filter(Boolean).map(esc).join(" · ");
+    const row = (k, v) => (v ? "<dt>" + k + "</dt><dd>" + esc(v) + "</dd>" : "");
+    let aad = "";
+    if (w.aadhaar) {
+      aad = "<dt>Aadhaar</dt><dd>" + (w.aadhaarType === "image" ? '<img class="aad" src="' + url(w, "aadhaar") + '" alt="Aadhaar card">' : esc(w.aadhaarName || "Aadhaar.pdf") + " (PDF, " + fmtSize(w.aadhaar.size) + ")") +
+        (dl ? '<div class="row-btns" style="margin-top:8px"><button type="button" class="btn sm" data-d="aadhaar">Save Aadhaar file</button></div>' : "") + "</dd>";
+    }
+    dlg.innerHTML = '<div class="dlg-h"><div class="big">' + big + '</div><div style="min-width:0"><h2>' + esc(w.name || "Unnamed worker") + '</h2><div class="muted">' + (sub || "No department or designation") + '</div></div><button type="button" class="btn sm quiet x" data-d="close" aria-label="Close">Close</button></div>' +
+      '<div class="dlg-b"><dl class="kv">' + (w.mobile ? "<dt>Mobile</dt><dd>" + esc(w.mobile) + ' <button type="button" class="btn sm quiet" data-d="copy">Copy</button></dd>' : "") +
+      row("Department", w.department) + row("Designation", w.designation) + row("Reference by", w.reference) + row("Other details", w.other) + aad +
+      (w.photo && dl ? '<dt>Photo</dt><dd><button type="button" class="btn sm" data-d="photo">Save photo</button></dd>' : "") + "</dl></div>" +
+      '<div class="dlg-f"><button type="button" class="btn danger sm sp" data-d="del">Delete</button><button type="button" class="btn primary sm" data-d="edit">Edit</button></div>';
+    try { dlg.showModal(); } catch (e) { dlg.setAttribute("open", ""); }
+  }
+  async function saveFile(blob, name) {
+    if (!dl) { toast("Saving files is not available in this view."); return; }
+    try { await dl.save({ filename: name, data: blob }); toast("Saved " + name); }
+    catch (e) { if (!e || e.code !== "declined") toast("Could not save the file (" + ((e && e.code) || "error") + ")."); }
+  }
+  dlg.addEventListener("click", async (e) => {
+    if (e.target === dlg) { dlg.close(); return; }
+    const t = e.target.closest("[data-d]"); if (!t) return;
+    const w = byId(dlgId), a = t.dataset.d; if (!w) return;
+    if (a === "close") dlg.close();
+    else if (a === "edit") { dlg.close(); startEdit(w.id); }
+    else if (a === "copy") { try { await navigator.clipboard.writeText(w.mobile); toast("Number copied"); } catch (err) { toast("Copy is not available here. Number: " + w.mobile, 5000); } }
+    else if (a === "photo") saveFile(w.photo, safeName(w.name) + "-Photo.jpg");
+    else if (a === "aadhaar") saveFile(w.aadhaar, safeName(w.name) + "-Aadhaar." + (w.aadhaarType === "pdf" ? "pdf" : "jpg"));
+    else if (a === "del") {
+      const f = dlg.querySelector(".dlg-f");
+      f.innerHTML = '<div class="confirm"><span>Delete ' + esc(w.name || "this worker") + ' permanently?</span><button type="button" class="btn sm" data-d="keep">Keep</button><button type="button" class="btn danger sm" data-d="delyes">Delete</button></div>';
+    }
+    else if (a === "keep") openDetail(w.id);
+    else if (a === "delyes") {
+      try { setSync("Deleting…"); await store.del(w); setSync("Deleted"); } catch (err) { setSync("Not deleted", true); toast("Could not delete from Drive. Try again."); return; }
+      workers = workers.filter((x) => x.id !== w.id); state.sel.delete(w.id);
+      ["photo", "thumb", "aadhaar"].forEach((f) => { const k = w.id + f, en = urlCache.get(k); if (en) { URL.revokeObjectURL(en.u); urlCache.delete(k); } });
+      dlg.close(); afterChange(); toast("Deleted");
+    }
+  });
+
+  /* ---------- PDF export (pages drawn on canvas so Gujarati and Hindi names print correctly) ---------- */
+  function pdfFromJpegs(pages, W, H) {
+    const enc = new TextEncoder(), parts = [], offs = []; let off = 0;
+    const push = (d) => { const b = typeof d === "string" ? enc.encode(d) : d; parts.push(b); off += b.length; };
+    const start = (id) => { offs[id] = off; push(id + " 0 obj\n"); };
+    const n = pages.length;
+    push("%PDF-1.4\n");
+    start(1); push("<< /Type /Catalog /Pages 2 0 R >>\nendobj\n");
+    start(2); push("<< /Type /Pages /Kids [" + pages.map((_, i) => (3 + i * 3) + " 0 R").join(" ") + "] /Count " + n + " >>\nendobj\n");
+    pages.forEach((p, i) => {
+      const pid = 3 + i * 3, cid = pid + 1, iid = pid + 2, content = "q " + W + " 0 0 " + H + " 0 0 cm /Im0 Do Q";
+      start(pid); push("<< /Type /Page /Parent 2 0 R /MediaBox [0 0 " + W + " " + H + "] /Resources << /XObject << /Im0 " + iid + " 0 R >> >> /Contents " + cid + " 0 R >>\nendobj\n");
+      start(cid); push("<< /Length " + content.length + " >>\nstream\n" + content + "\nendstream\nendobj\n");
+      start(iid); push("<< /Type /XObject /Subtype /Image /Width " + p.w + " /Height " + p.h + " /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length " + p.bytes.length + " >>\nstream\n"); push(p.bytes); push("\nendstream\nendobj\n");
+    });
+    const xref = off, total = 3 + n * 3;
+    let x = "xref\n0 " + total + "\n0000000000 65535 f \n";
+    for (let id = 1; id < total; id++) x += String(offs[id]).padStart(10, "0") + " 00000 n \n";
+    push(x); push("trailer\n<< /Size " + total + " /Root 1 0 R >>\nstartxref\n" + xref + "\n%%EOF");
+    return new Blob(parts, { type: "application/pdf" });
+  }
+
+  async function buildPdf(sel, withPhotos) {
+    const S = 2, W = 595, H = 842, M = 36, CW = W - 2 * M, LIM = H - M - 8;
+    const FONT = "Inter, 'Noto Sans Gujarati', 'Noto Sans Devanagari', system-ui, 'Segoe UI', Arial, sans-serif";
+    const text = sel.map((w) => [w.name, w.department, w.designation, w.mobile, w.reference, w.other].join(" ")).join(" ") + " Worker List";
+    try { await Promise.all([document.fonts.load('400 12px Inter', text), document.fonts.load('600 12px Inter', text), document.fonts.load('400 12px "Noto Sans Gujarati"', text), document.fonts.load('600 12px "Noto Sans Gujarati"', text), document.fonts.load('400 12px "Noto Sans Devanagari"', text), document.fonts.load('600 12px "Noto Sans Devanagari"', text)]); } catch (e) {}
+    const C = withPhotos
+      ? { photo: [M, 44], name: [M + 54, 126], mobile: [M + 188, 88], ref: [M + 284, 96], other: [M + 388, 135] }
+      : { photo: [M, 0], name: [M, 150], mobile: [M + 160, 90], ref: [M + 260, 100], other: [M + 370, 153] };
+    const groups = groupize(sel), pages = [];
+    let cv, ctx, y, pn = 0;
+    const font = (wt, sz) => (ctx.font = wt + " " + sz + "px " + FONT);
+    const wrap = (str, maxW, maxLines) => {
+      const out = [];
+      for (const para of String(str || "").split(/\r?\n/)) {
+        let line = "";
+        for (const tok of para.split(" ")) {
+          const test = line ? line + " " + tok : tok;
+          if (ctx.measureText(test).width <= maxW) { line = test; continue; }
+          if (line) out.push(line);
+          if (ctx.measureText(tok).width > maxW) { let cur = ""; for (const ch of Array.from(tok)) { if (ctx.measureText(cur + ch).width > maxW) { out.push(cur); cur = ch; } else cur += ch; } line = cur; }
+          else line = tok;
+        }
+        out.push(line);
+      }
+      if (out.length > maxLines) { out.length = maxLines; out[maxLines - 1] = out[maxLines - 1].replace(/.{0,2}$/, "") + "…"; }
+      return out;
+    };
+    const colHead = () => {
+      font(600, 7.5); ctx.fillStyle = "#6a7a83"; try { ctx.letterSpacing = "0.5px"; } catch (e) {}
+      if (withPhotos) ctx.fillText("PHOTO", C.photo[0], y);
+      ctx.fillText("NAME", C.name[0], y); ctx.fillText("MOBILE", C.mobile[0], y); ctx.fillText("REFERENCE BY", C.ref[0], y); ctx.fillText("OTHER DETAILS", C.other[0], y);
+      try { ctx.letterSpacing = "0px"; } catch (e) {}
+      y += 13; ctx.fillStyle = "#cfd8dc"; ctx.fillRect(M, y, CW, 0.8); y += 8;
+    };
+    const newPage = () => {
+      cv = document.createElement("canvas"); cv.width = W * S; cv.height = H * S; ctx = cv.getContext("2d"); ctx.scale(S, S);
+      ctx.fillStyle = "#fff"; ctx.fillRect(0, 0, W, H); ctx.textBaseline = "top"; ctx.textAlign = "left"; pn++; y = M;
+      if (pn === 1) {
+        font(600, 21); ctx.fillStyle = "#14232b"; ctx.fillText("Worker List", M, y); y += 29;
+        font(400, 9); ctx.fillStyle = "#6a7a83";
+        ctx.fillText(plural(sel.length, "worker") + " · " + new Date().toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" }), M, y); y += 22;
+      }
+      colHead();
+    };
+    const finish = async () => {
+      font(400, 8); ctx.fillStyle = "#8a99a1"; ctx.textAlign = "left"; ctx.fillText("Worker Register", M, H - M + 2);
+      ctx.textAlign = "right"; ctx.fillText("Page " + pn, W - M, H - M + 2); ctx.textAlign = "left";
+      const b = await toBlob(cv, "image/jpeg", 0.85);
+      pages.push({ bytes: new Uint8Array(await b.arrayBuffer()), w: cv.width, h: cv.height }); cv = ctx = null;
+    };
+    const deptBar = (g, cont) => {
+      ctx.fillStyle = "#0b6b78"; ctx.fillRect(M, y, CW, 20);
+      font(600, 10); ctx.fillStyle = "#fff"; ctx.textAlign = "left"; ctx.fillText(g.label + (cont ? " (continued)" : ""), M + 8, y + 5);
+      font(400, 8.5); ctx.textAlign = "right"; ctx.fillText(plural(g.count, "worker"), W - M - 8, y + 6); ctx.textAlign = "left"; y += 27;
+    };
+    const desigLine = (s, cont) => { font(600, 9.5); ctx.fillStyle = "#0b6b78"; ctx.fillText(s.label + (cont ? " (continued)" : "") + "  ·  " + s.items.length, M, y); y += 17; };
+
+    newPage();
+    for (const g of groups) {
+      if (y + 27 + 17 + 58 > LIM) { await finish(); newPage(); }
+      deptBar(g, false);
+      for (const s of g.groups) {
+        if (y + 17 + 58 > LIM) { await finish(); newPage(); deptBar(g, true); }
+        desigLine(s, false);
+        for (const w of s.items) {
+          font(600, 10); const nameL = wrap(w.name || "(No name)", C.name[1], 4);
+          font(400, 8.5);
+          const mobL = wrap(w.mobile || "", C.mobile[1], 3), refL = wrap(w.reference || "", C.ref[1], 4), othL = wrap(w.other || "", C.other[1], 7);
+          const lines = Math.max(nameL.length * 13 / 11, mobL.length, refL.length, othL.length, 1);
+          const h = Math.max(withPhotos ? 52 : 0, lines * 11.5 + 4) + 8;
+          if (y + h > LIM) { await finish(); newPage(); deptBar(g, true); desigLine(s, true); }
+          if (withPhotos) {
+            const px = C.photo[0], py = y + 2;
+            if (w.thumb) { try { const bmp = await createImageBitmap(w.thumb); ctx.drawImage(bmp, px, py, 44, 44); } catch (e) {} }
+            else { ctx.fillStyle = "#e1f1f3"; ctx.fillRect(px, py, 44, 44); font(600, 16); ctx.fillStyle = "#0b6b78"; ctx.textAlign = "center"; ctx.fillText(initial(w), px + 22, py + 13); ctx.textAlign = "left"; }
+            ctx.strokeStyle = "#cfd8dc"; ctx.lineWidth = 0.6; ctx.strokeRect(px, py, 44, 44);
+          }
+          font(600, 10); ctx.fillStyle = w.name ? "#14232b" : "#8a99a1"; nameL.forEach((l, i) => ctx.fillText(l, C.name[0], y + 3 + i * 13));
+          font(400, 8.5); ctx.fillStyle = "#33444d";
+          mobL.forEach((l, i) => ctx.fillText(l, C.mobile[0], y + 4 + i * 11.5));
+          refL.forEach((l, i) => ctx.fillText(l, C.ref[0], y + 4 + i * 11.5));
+          othL.forEach((l, i) => ctx.fillText(l, C.other[0], y + 4 + i * 11.5));
+          y += h; ctx.fillStyle = "#e6ecef"; ctx.fillRect(M, y - 4, CW, 0.6);
+        }
+        y += 4;
+      }
+      y += 8;
+    }
+    await finish();
+    return pdfFromJpegs(pages, W, H);
+  }
+
+  let pdfBusy = false;
+  $("#pdf-btn").addEventListener("click", async () => {
+    if (pdfBusy) return;
+    const sel = workers.filter((w) => state.sel.has(w.id)); if (!sel.length) return;
+    if (!dl) { toast("Saving files is not available in this view. Open the page in Claude to download the PDF.", 5000); return; }
+    pdfBusy = true; const b = $("#pdf-btn"); b.disabled = true; b.textContent = "Preparing PDF…";
+    try {
+      const blob = await buildPdf(sel, $("#with-photos").checked);
+      await dl.save({ filename: "Worker-List-" + ymd() + ".pdf", data: blob });
+      toast("PDF saved");
+    } catch (e) {
+      if (!e || e.code !== "declined") toast("Could not create the PDF" + (e && e.code ? " (" + e.code + ")" : "") + ".");
+    }
+    pdfBusy = false; b.disabled = false; b.textContent = "Download PDF";
+  });
+
+  /* ---------- backup and restore ---------- */
+  const toDataUrl = (b) => new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(r.result); r.onerror = () => rej(r.error); r.readAsDataURL(b); });
+  function fromDataUrl(s) {
+    const m = /^data:([^;,]*)(;base64)?,(.*)$/s.exec(s || ""); if (!m) return null;
+    const bin = m[2] ? atob(m[3]) : decodeURIComponent(m[3]), arr = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) arr[i] = bin.charCodeAt(i);
+    return new Blob([arr], { type: m[1] || "application/octet-stream" });
+  }
+  async function backupJson() {
+    setSync("Collecting files…"); await Promise.all(workers.flatMap((w) => [ensure(w, "photo"), ensure(w, "aadhaar")])); setSync("");
+    const out = [];
+    for (const w of workers) { const o = Object.assign({}, w); delete o._td; delete o.photoId; delete o.aadhaarId; for (const f of ["photo", "thumb", "aadhaar"]) o[f] = w[f] ? await toDataUrl(w[f]) : null; out.push(o); }
+    return JSON.stringify({ app: "worker-register", version: 1, exported: new Date().toISOString(), workers: out });
+  }
+  async function restoreFromText(text) {
+    const data = JSON.parse(text);
+    if (!data || data.app !== "worker-register" || !Array.isArray(data.workers)) throw new Error("format");
+    const list = [];
+    for (const r of data.workers) {
+      if (!r || typeof r.id !== "string") continue;
+      const w = Object.assign({}, r, { photoId: null, aadhaarId: null }); for (const k of ["photo", "thumb", "aadhaar"]) w[k] = r[k] ? fromDataUrl(r[k]) : null;
+      list.push(w);
+    }
+    setSync("Saving to Drive…");
+    try { await store.putMany(list); setSync("Saved to Drive"); } catch (e) { setSync("Not saved", true); throw e; }
+    for (const w of list) { const i = workers.findIndex((x) => x.id === w.id); if (i >= 0) workers[i] = w; else workers.push(w); }
+    afterChange(); return list.length;
+  }
+  $("#bk-export").addEventListener("click", async () => {
+    if (!dl) { toast("Saving files is not available in this view."); return; }
+    if (!workers.length) { toast("There are no workers to back up yet."); return; }
+    try { await dl.save({ filename: "Worker-Backup-" + ymd() + ".json", data: await backupJson() }); toast("Backup saved"); }
+    catch (e) { if (!e || e.code !== "declined") toast("Could not save the backup."); }
+  });
+  $("#bk-import").addEventListener("change", async (e) => {
+    const f = e.target.files[0]; e.target.value = ""; if (!f) return;
+    try { toast("Restored " + plural(await restoreFromText(await f.text()), "worker")); }
+    catch (err) { toast(err && err.message === "format" || err instanceof SyntaxError ? "That file is not a Worker Register backup." : "Could not save the restored workers to Drive. Try again."); }
+  });
+
+  /* ---------- boot ---------- */
+  function afterChange() {
+    $("#count").textContent = workers.length; refreshSuggestions();
+    if (location.hash === "#list") renderList(); else updateSelBar();
+  }
+  function renderBackup() { if (folderId) $("#drive-open").href = "https://drive.google.com/drive/folders/" + folderId; }
+  async function loadAll() {
+    setSync("Loading from Drive…");
+    await store.open(); workers = await store.all(); setSync("");
+    $("#gate").hidden = true; $("#app").hidden = false; afterChange(); renderBackup(); route();
+  }
+  async function connect(fromClick) {
+    const btn = $("#gate-btn"); btn.disabled = true; $("#gate-msg").textContent = "Connecting to Google Drive…";
+    try { await getToken(); await loadAll(); try { localStorage.setItem("wr.signed", "1"); } catch (e) {} }
+    catch (e) {
+      $("#gate").hidden = false; $("#app").hidden = true; setSync("");
+      const m = String((e && e.message) || "");
+      $("#gate-msg").textContent = !fromClick ? 'Workers, photos and Aadhaar files are stored in a folder named "Worker Register" in your own Google Drive.' :
+        /access_denied/.test(m) ? "Google did not give access. Sign in again and allow access to the files this app creates." :
+        /popup/.test(m) ? "The sign-in window was blocked. Allow pop-ups for this site and try again." :
+        e && e.status ? "Google Drive answered with an error (" + e.status + "). Try again in a minute." : "Could not reach Google. Check your connection and try again.";
+    }
+    btn.disabled = false;
+  }
+  $("#gate-btn").addEventListener("click", () => connect(true));
+  $("#drive-reload").addEventListener("click", async () => {
+    try { state.sel.clear(); await loadAll(); toast("Reloaded from Drive"); } catch (e) { setSync("Could not reload", true); toast("Could not reload from Drive."); }
+  });
+  $("#drive-out").addEventListener("click", () => {
+    try { if (tok && window.google) google.accounts.oauth2.revoke(tok, () => {}); } catch (e) {}
+    tok = null; workers = []; folderId = idxId = null; try { localStorage.removeItem("wr.signed"); } catch (e) {}
+    state.sel.clear(); $("#app").hidden = true; $("#gate").hidden = false; $("#count").textContent = "0";
+    $("#gate-msg").textContent = "You are signed out. Sign in again to open your worker register.";
+  });
+  window.addEventListener("hashchange", route);
+  renderDraft(); route();
+  let signed = false; try { signed = localStorage.getItem("wr.signed") === "1"; } catch (e) {}
+  if (signed) connect(false);
+})();
+</script>
+
+</body>
+</html>
